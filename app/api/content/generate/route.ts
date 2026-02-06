@@ -12,26 +12,34 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { topic, keywords, clientId, organizationId, tone, industry } = body;
+    const { topic, keywords, clientId, tone, industry } = body;
 
-    if (!topic || !keywords || !clientId || !organizationId) {
+    if (!topic || !keywords || !clientId) {
       return NextResponse.json(
         { error: 'Missing required fields' },
         { status: 400 }
       );
     }
 
-    // Verify user has access to this organization
-    const membership = await db.organizationMember.findFirst({
-      where: {
-        userId,
-        organizationId,
+    // Get the client and verify user has access
+    const client = await db.client.findUnique({
+      where: { id: clientId },
+      include: {
+        organization: {
+          include: {
+            members: {
+              where: { userId },
+            },
+          },
+        },
       },
     });
 
-    if (!membership) {
+    if (!client || client.organization.members.length === 0) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
+
+    const organizationId = client.organizationId;
 
     // Generate content with AI
     const { content, seoScore } = await generateBlogPost({
