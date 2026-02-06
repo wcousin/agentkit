@@ -19,9 +19,22 @@ export default async function ClientsPage() {
     redirect('/sign-in');
   }
 
+  // Get user
+  const user = await db.user.findUnique({
+    where: { clerkId: userId },
+  });
+
+  if (!user) {
+    return (
+      <div>
+        <p>User not found. Please sign out and sign in again.</p>
+      </div>
+    );
+  }
+
   // Get user's organizations and clients
   const memberships = await db.organizationMember.findMany({
-    where: { userId },
+    where: { userId: user.id },
     include: {
       organization: {
         include: {

@@ -21,32 +21,43 @@ export async function POST(req: Request) {
       );
     }
 
-    // Get the client and verify user has access
+    // Get user
+    const user = await db.user.findUnique({
+      where: { clerkId: userId },
+    });
+
+    if (!user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    // Get client and verify access
     const client = await db.client.findUnique({
       where: { id: clientId },
-      include: {
-        organization: {
-          include: {
-            members: {
-              where: { userId },
-            },
-          },
-        },
+      include: { organization: true },
+    });
+
+    if (!client) {
+      return NextResponse.json({ error: 'Client not found' }, { status: 404 });
+    }
+
+    // Verify user has access to this organization
+    const membership = await db.organizationMember.findFirst({
+      where: {
+        userId: user.id,
+        organizationId: client.organizationId,
       },
     });
 
-    if (!client || client.organization.members.length === 0) {
+    if (!membership) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
-
-    const organizationId = client.organizationId;
 
     // Generate content with AI
     const { content, seoScore } = await generateBlogPost({
       topic,
       keywords,
       tone,
-      industry,
+      industry: industry || client.industry || undefined,
     });
 
     // Save to database
@@ -58,8 +69,8 @@ export async function POST(req: Request) {
         status: 'PENDING_APPROVAL',
         targetKeywords: keywords,
         seoScore,
-        organizationId,
-        clientId,
+        organizationId: client.organizationId,
+        clientId: client.id,
       },
     });
 

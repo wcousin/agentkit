@@ -20,7 +20,7 @@ export default async function ContentPage() {
     redirect('/sign-in');
   }
 
-  // Get user's organizations and content
+  // Get user's content across all organizations
   const memberships = await db.organizationMember.findMany({
     where: { userId },
     include: {
@@ -40,20 +40,20 @@ export default async function ContentPage() {
 
   const content = memberships.flatMap((m) => m.organization.contentGenerated);
 
-  const statusVariant = (status: string) => {
+  const getStatusBadge = (status: string) => {
     switch (status) {
       case 'DRAFT':
-        return 'secondary';
+        return <Badge variant="secondary">Draft</Badge>;
       case 'PENDING_APPROVAL':
-        return 'warning';
+        return <Badge variant="warning">Pending Approval</Badge>;
       case 'APPROVED':
-        return 'success';
+        return <Badge variant="success">Approved</Badge>;
       case 'PUBLISHED':
-        return 'success';
+        return <Badge variant="success">Published</Badge>;
       case 'REJECTED':
-        return 'danger';
+        return <Badge variant="danger">Rejected</Badge>;
       default:
-        return 'default';
+        return <Badge>{status}</Badge>;
     }
   };
 
@@ -63,7 +63,7 @@ export default async function ContentPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Content Library</h1>
           <p className="text-muted-foreground">
-            AI-generated content ready for review and publishing.
+            AI-generated content waiting for your approval.
           </p>
         </div>
         <Link href="/dashboard/content/generate">
@@ -76,7 +76,7 @@ export default async function ContentPage() {
           <CardHeader>
             <CardTitle>No content yet</CardTitle>
             <CardDescription>
-              Generate your first piece of AI-powered content.
+              Start by generating your first piece of content.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -99,33 +99,23 @@ export default async function ContentPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     {item.seoScore && (
-                      <Badge
-                        variant={
-                          item.seoScore >= 80
-                            ? 'success'
-                            : item.seoScore >= 60
-                            ? 'warning'
-                            : 'danger'
-                        }
-                      >
+                      <Badge variant={item.seoScore >= 80 ? 'success' : 'warning'}>
                         SEO: {item.seoScore}/100
                       </Badge>
                     )}
-                    <Badge variant={statusVariant(item.status)}>
-                      {item.status.replace('_', ' ')}
-                    </Badge>
+                    {getStatusBadge(item.status)}
                   </div>
                 </div>
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  <div className="text-sm text-muted-foreground line-clamp-2">
+                  <p className="line-clamp-2 text-sm text-muted-foreground">
                     {item.content.substring(0, 200)}...
-                  </div>
+                  </p>
                   {item.targetKeywords.length > 0 && (
                     <div className="flex flex-wrap gap-2">
-                      {item.targetKeywords.map((keyword, idx) => (
-                        <Badge key={idx} variant="secondary">
+                      {item.targetKeywords.map((keyword, i) => (
+                        <Badge key={i} variant="secondary">
                           {keyword}
                         </Badge>
                       ))}
@@ -134,12 +124,14 @@ export default async function ContentPage() {
                   <div className="flex gap-2">
                     <Link href={`/dashboard/content/${item.id}`}>
                       <Button variant="outline" size="sm">
-                        View & Edit
+                        View Details
                       </Button>
                     </Link>
                     {item.status === 'PENDING_APPROVAL' && (
                       <>
-                        <Button size="sm">Approve</Button>
+                        <Button size="sm" variant="default">
+                          Approve
+                        </Button>
                         <Button size="sm" variant="outline">
                           Reject
                         </Button>
